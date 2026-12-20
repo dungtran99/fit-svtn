@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tạo Mã QR Đặt Hàng - Tiệm Nhà Nắng</title>
+
+  <!-- Font tiếng Việt hiện đại -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Tailwind CSS qua CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Thư viện tạo mã QR thuần Canvas (không lỗi CORS khi xuất PNG) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .color-swatch.is-active {
+      box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #1c1917;
+      transform: scale(1.08);
+    }
+
+    @media print {
+      @page {
+        size: auto;
+        margin: 12mm;
+      }
+
+      body {
+        background: #ffffff !important;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      #print-area {
+        display: flex !important;
+        justify-content: center !important;
+        align-items: center !important;
+        width: 100% !important;
+        min-height: 90vh !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+
+      #poster-preview {
+        box-shadow: none !important;
+        border: 2px solid #e7e5e4 !important;
+        max-width: 440px !important;
+        width: 100% !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-stone-50 text-stone-800 flex flex-col">
+
+  <!-- ==================== HEADER ==================== -->
+  <header class="no-print sticky top-0 z-20 bg-white/90 backdrop-blur-md border-b border-stone-200/80 shadow-sm">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-amber-500 text-white flex items-center justify-center shadow-sm shrink-0">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold text-stone-900 leading-tight truncate">
+            Tạo Mã QR Đặt Hàng
+          </h1>
+          <p class="text-xs text-stone-500 truncate hidden sm:block">
+            Tiệm Nhà Nắng — Tạo poster để bàn &amp; tải ảnh PNG sắc nét
+          </p>
+        </div>
+      </div>
+
+      <a
+        href="index.html"
+        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-orange-50 hover:bg-orange-100 text-orange-700 font-semibold text-xs sm:text-sm border border-orange-200 transition-colors shrink-0"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+        </svg>
+        Quay lại trang bán hàng
+      </a>
+    </div>
+  </header>
+
+  <!-- ==================== NỘI DUNG CHÍNH ==================== -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-7 sm:py-10">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+
+      <!-- CỘT TRÁI: FORM TÙY CHỈNH -->
+      <section class="no-print lg:col-span-7 bg-white rounded-2xl border border-stone-200/80 shadow-sm p-5 sm:p-6 space-y-5">
+        <div>
+          <h2 class="text-lg font-bold text-stone-900">Thông tin mã QR &amp; Poster</h2>
+          <p class="text-sm text-stone-500 mt-0.5">
+            Chỉnh nội dung bên dưới, bản xem trước bên phải sẽ cập nhật ngay lập tức.
+          </p>
+        </div>
+
+        <!-- Cảnh báo khi mở bằng file:// hoặc localhost -->
+        <div
+          id="local-url-warning"
+          class="hidden p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs sm:text-sm leading-relaxed flex gap-2.5"
+        >
+          <svg class="w-5 h-5 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+          </svg>
+          <div>
+            <strong>Lưu ý quan trọng:</strong> Điện thoại của khách không thể quét và mở đường dẫn máy tính (<code class="font-mono bg-amber-100 px-1 rounded">file://</code> hoặc <code class="font-mono bg-amber-100 px-1 rounded">localhost</code>). Hãy đưa website lên mạng miễn phí (Netlify Drop, GitHub Pages hoặc Vercel) rồi dán đường dẫn công khai <code class="font-mono bg-amber-100 px-1 rounded">https://...</code> vào ô bên dưới trước khi in nhé!
+          </div>
+        </div>
+
+        <!-- Đường dẫn trang đặt hàng -->
+        <div>
+          <label for="qr-url" class="block text-sm font-semibold text-stone-800 mb-1.5">
+            Đường dẫn trang đặt hàng (URL) <span class="text-red-500">*</span>
+          </label>
+          <input
+            id="qr-url"
+            type="url"
+            placeholder="https://ten-quan-cua-anh.netlify.app"
+            class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500 transition-all"
+          />
+          <p id="url-error" class="hidden mt-1 text-xs text-red-600 font-medium"></p>
+          <p class="mt-1.5 text-xs text-stone-500">
+            Mẹo: Có thể dán tên miền ngắn (ví dụ <code class="font-mono text-stone-700">tiemnhanang.netlify.app</code>), hệ thống sẽ tự thêm <code class="font-mono text-stone-700">https://</code>.
+          </p>
+        </div>
+
+        <!-- Tên cửa hàng -->
+        <div>
+          <label for="store-name" class="block text-sm font-semibold text-stone-800 mb-1.5">
+            Tên cửa hàng
+          </label>
+          <input
+            id="store-name"
+            type="text"
+            value="Tiệm Nhà Nắng"
+            class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500 transition-all"
+          />
+        </div>
+
+        <!-- Tiêu đề nổi bật -->
+        <div>
+          <label for="poster-headline" class="block text-sm font-semibold text-stone-800 mb-1.5">
+            Tiêu đề nổi bật
+          </label>
+          <input
+            id="poster-headline"
+            type="text"
+            value="QUÉT MÃ ĐỂ ĐẶT MÓN"
+            class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500 transition-all"
+          />
+        </div>
+
+        <!-- Dòng hướng dẫn -->
+        <div>
+          <label for="poster-subtext" class="block text-sm font-semibold text-stone-800 mb-1.5">
+            Dòng hướng dẫn
+          </label>
+          <input
+            id="poster-subtext"
+            type="text"
+            value="Xem thực đơn & đặt hàng nhanh chỉ trong 30 giây"
+            class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500 transition-all"
+          />
+        </div>
+
+        <!-- Ghi chú chân poster -->
+        <div>
+          <label for="poster-footer" class="block text-sm font-semibold text-stone-800 mb-1.5">
+            Ghi chú chân poster
+          </label>
+          <input
+            id="poster-footer"
+            type="text"
+            value="Nhận tại quầy 0đ • Ship nội khu nhanh chóng"
+            class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500 transition-all"
+          />
+        </div>
+
+        <!-- Màu chủ đạo & Độ bền khi in -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-1">
+          <div>
+            <span class="block text-sm font-semibold text-stone-800 mb-2">
+              Màu chủ đạo
+            </span>
+            <div class="flex items-center gap-3" role="group" aria-label="Chọn màu chủ đạo">
+              <button
+                type="button"
+                data-color="#ea580c"
+                title="Cam ấm"
+                aria-label="Màu cam"
+                class="color-swatch is-active w-9 h-9 rounded-full transition-transform cursor-pointer"
+                style="background-color: #ea580c;"
+              ></button>
+              <button
+                type="button"
+                data-color="#059669"
+                title="Xanh lá"
+                aria-label="Màu xanh lá"
+                class="color-swatch w-9 h-9 rounded-full transition-transform cursor-pointer"
+                style="background-color: #059669;"
+              ></button>
+              <button
+                type="button"
+                data-color="#1c1917"
+                title="Đen tối giản"
+                aria-label="Màu đen tối giản"
+                class="color-swatch w-9 h-9 rounded-full transition-transform cursor-pointer"
+                style="background-color: #1c1917;"
+              ></button>
+              <button
+                type="button"
+                data-color="#2563eb"
+                title="Xanh dương"
+                aria-label="Màu xanh dương"
+                class="color-swatch w-9 h-9 rounded-full transition-transform cursor-pointer"
+                style="background-color: #2563eb;"
+              ></button>
+            </div>
+          </div>
+
+          <div>
+            <label for="error-level" class="block text-sm font-semibold text-stone-800 mb-2">
+              Độ bền khi in (Sửa lỗi)
+            </label>
+            <select
+              id="error-level"
+              class="w-full px-3.5 py-2 text-sm rounded-xl border border-stone-300 bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500 transition-all cursor-pointer"
+            >
+              <option value="H" selected>Cao nhất - H (khuyên dùng khi in)</option>
+              <option value="Q">Cao - Q (25%)</option>
+              <option value="M">Trung bình - M (15%)</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <!-- CỘT PHẢI: XEM TRƯỚC POSTER & XUẤT FILE -->
+      <section class="lg:col-span-5 flex flex-col items-center gap-5">
+        <div id="print-area" class="w-full flex justify-center">
+          <!-- Thẻ Poster xem trước -->
+          <div
+            id="poster-preview"
+            class="w-full max-w-[380px] bg-white rounded-3xl border border-stone-200 shadow-lg overflow-hidden text-center"
+          >
+            <!-- Dải màu đầu Poster -->
+            <div id="preview-header" class="px-6 py-5 text-white" style="background-color: #ea580c;">
+              <p id="preview-store-name" class="text-sm font-semibold uppercase tracking-widest opacity-95 break-words">
+                Tiệm Nhà Nắng
+              </p>
+              <h2 id="preview-headline" class="text-xl sm:text-2xl font-extrabold leading-tight mt-1.5 break-words">
+                QUÉT MÃ ĐỂ ĐẶT MÓN
+              </h2>
+            </div>
+
+            <!-- Thân Poster -->
+            <div class="px-6 pt-5 pb-6 space-y-4">
+              <p id="preview-subtext" class="text-sm text-stone-600 leading-relaxed break-words">
+                Xem thực đơn &amp; đặt hàng nhanh chỉ trong 30 giây
+              </p>
+
+              <!-- Khung chứa QR Canvas -->
+              <div
+                id="qr-frame"
+                class="mx-auto w-fit p-3.5 rounded-2xl bg-white border-2"
+                style="border-color: #ea580c;"
+              >
+                <canvas id="qr-canvas" width="240" height="240" class="block mx-auto"></canvas>
+                <p
+                  id="qr-lib-error"
+                  class="hidden max-w-[220px] py-6 px-2 text-xs text-red-600 font-medium leading-relaxed"
+                >
+                  Không tải được thư viện tạo mã QR. Vui lòng kiểm tra kết nối Internet và tải lại trang.
+                </p>
+              </div>
+
+              <!-- Link hiển thị bên dưới QR -->
+              <p id="preview-url" class="text-xs font-medium text-stone-500 break-all px-2">
+                https://ten-quan-cua-anh.netlify.app
+              </p>
+            </div>
+
+            <!-- Chân Poster -->
+            <div id="preview-footer-bar" class="px-5 py-3.5 border-t border-stone-100 bg-stone-50">
+              <p id="preview-footer" class="text-xs font-semibold text-stone-700 break-words">
+                Nhận tại quầy 0đ • Ship nội khu nhanh chóng
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Các nút xuất file / in ấn -->
+        <div class="no-print w-full max-w-[380px] space-y-2.5">
+          <button
+            id="download-poster-btn"
+            type="button"
+            class="w-full py-3 px-4 rounded-xl bg-orange-600 hover:bg-orange-700 active:scale-[0.99] text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
+            </svg>
+            Tải Poster để bàn (PNG)
+          </button>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <button
+              id="download-qr-btn"
+              type="button"
+              class="py-2.5 px-3 rounded-xl bg-white hover:bg-stone-100 text-stone-800 border border-stone-300 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />
+              </svg>
+              Tải riêng mã QR
+            </button>
+
+            <button
+              id="print-poster-btn"
+              type="button"
+              class="py-2.5 px-3 rounded-xl bg-white hover:bg-stone-100 text-stone-800 border border-stone-300 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6z" />
+              </svg>
+              In Poster ngay
+            </button>
+          </div>
+          <p id="action-status" class="hidden text-center text-xs font-medium text-emerald-700 pt-1"></p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      const SAMPLE_URL = "https://ten-quan-cua-anh.netlify.app";
+      let accentColor = "#ea580c";
+
+      const els = {
+        qrUrl: document.getElementById("qr-url"),
+        urlError: document.getElementById("url-error"),
+        localUrlWarning: document.getElementById("local-url-warning"),
+        storeName: document.getElementById("store-name"),
+        posterHeadline: document.getElementById("poster-headline"),
+        posterSubtext: document.getElementById("poster-subtext"),
+        posterFooter: document.getElementById("poster-footer"),
+        errorLevel: document.getElementById("error-level"),
+
+        previewHeader: document.getElementById("preview-header"),
+        previewStoreName: document.getElementById("preview-store-name"),
+        previewHeadline: document.getElementById("preview-headline"),
+        previewSubtext: document.getElementById("preview-subtext"),
+        qrFrame: document.getElementById("qr-frame"),
+        qrCanvas: document.getElementById("qr-canvas"),
+        qrLibError: document.getElementById("qr-lib-error"),
+        previewUrl: document.getElementById("preview-url"),
+        previewFooter: document.getElementById("preview-footer"),
+
+        downloadPosterBtn: document.getElementById("download-poster-btn"),
+        downloadQrBtn: document.getElementById("download-qr-btn"),
+        printPosterBtn: document.getElementById("print-poster-btn"),
+        actionStatus: document.getElementById("action-status")
+      };
+
+      function showStatus(msg) {
+        els.actionStatus.textContent = msg;
+        els.actionStatus.classList.remove("hidden");
+        clearTimeout(showStatus._timer);
+        showStatus._timer = setTimeout(() => {
+          els.actionStatus.classList.add("hidden");
+        }, 2800);
+      }
+
+      function normalizeUrl(raw) {
+        const trimmed = (raw || "").trim();
+        if (!trimmed) return "";
+        if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)) {
+          return trimmed;
+        }
+        return "https://" + trimmed;
+      }
+
+      function isLocalHostOrFile(urlStr) {
+        if (!urlStr) return true;
+        if (urlStr.startsWith("file:")) return true;
+        try {
+          const parsed = new URL(urlStr);
+          return (
+            parsed.hostname === "localhost" ||
+            parsed.hostname === "127.0.0.1" ||
+            parsed.hostname === "::1"
+          );
+        } catch (err) {
+          return false;
+        }
+      }
+
+      function createQrMatrix(text, ecLevel) {
+        if (typeof qrcode === "undefined") {
+          return null;
+        }
+        if (qrcode.stringToBytesFuncs && qrcode.stringToBytesFuncs["UTF-8"]) {
+          qrcode.stringToBytes = qrcode.stringToBytesFuncs["UTF-8"];
+        }
+        const qr = qrcode(0, ecLevel || "H");
+        qr.addData(text);
+        qr.make();
+        return qr;
+      }
+
+      function drawQrToCanvas(canvas, text, sizePx, colorHex, ecLevel) {
+        const qr = createQrMatrix(text, ecLevel);
+        if (!qr) return false;
+
+        const moduleCount = qr.getModuleCount();
+        const quietModules = 4;
+        const totalModules = moduleCount + quietModules * 2;
+        const cellSize = Math.floor(sizePx / totalModules);
+        const actualSize = cellSize * totalModules;
+
+        canvas.width = actualSize;
+        canvas.height = actualSize;
+
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, actualSize, actualSize);
+
+        ctx.fillStyle = colorHex;
+        for (let row = 0; row < moduleCount; row++) {
+          for (let col = 0; col < moduleCount; col++) {
+            if (qr.isDark(row, col)) {
+              ctx.fillRect(
+                (col + quietModules) * cellSize,
+                (row + quietModules) * cellSize,
+                cellSize,
+                cellSize
+              );
+            }
+          }
+        }
+        return true;
+      }
+
+      function updateWarningBanner() {
+        const rawUrl = els.qrUrl.value.trim();
+        const checkUrl = rawUrl ? normalizeUrl(rawUrl) : window.location.href;
+        const shouldWarn = isLocalHostOrFile(checkUrl) || !rawUrl;
+        els.localUrlWarning.classList.toggle("hidden", !shouldWarn);
+      }
+
+      function renderPreview() {
+        const storeName = els.storeName.value.trim() || "Tiệm Nhà Nắng";
+        const headline = els.posterHeadline.value.trim() || "QUÉT MÃ ĐỂ ĐẶT MÓN";
+        const subtext = els.posterSubtext.value.trim();
+        const footer = els.posterFooter.value.trim();
+        const rawUrl = els.qrUrl.value.trim();
+        const targetUrl = rawUrl ? normalizeUrl(rawUrl) : SAMPLE_URL;
+        const ecLevel = els.errorLevel.value;
+
+        els.previewStoreName.textContent = storeName;
+        els.previewHeadline.textContent = headline;
+        els.previewSubtext.textContent = subtext;
+        els.previewSubtext.classList.toggle("hidden", !subtext);
+        els.previewFooter.textContent = footer;
+        els.previewUrl.textContent = rawUrl ? targetUrl : SAMPLE_URL + " (mẫu xem trước)";
+
+        els.previewHeader.style.backgroundColor = accentColor;
+        els.qrFrame.style.borderColor = accentColor;
+        els.downloadPosterBtn.style.backgroundColor = accentColor;
+
+        updateWarningBanner();
+
+        if (typeof qrcode === "undefined") {
+          els.qrCanvas.classList.add("hidden");
+          els.qrLibError.classList.remove("hidden");
+          return;
+        }
+
+        els.qrCanvas.classList.remove("hidden");
+        els.qrLibError.classList.add("hidden");
+
+        try {
+          drawQrToCanvas(els.qrCanvas, targetUrl, 240, "#1c1917", ecLevel);
+        } catch (err) {
+          console.error("Không thể tạo mã QR:", err);
+          els.qrCanvas.classList.add("hidden");
+          els.qrLibError.textContent = "Đường dẫn quá dài hoặc không hợp lệ để tạo mã QR.";
+          els.qrLibError.classList.remove("hidden");
+        }
+      }
+
+      function validateForExport() {
+        const raw = els.qrUrl.value.trim();
+        if (!raw) {
+          els.urlError.textContent = "Vui lòng nhập đường dẫn trang đặt hàng trước khi tải hoặc in.";
+          els.urlError.classList.remove("hidden");
+          els.qrUrl.classList.add("border-red-400");
+          els.qrUrl.focus();
+          return null;
+        }
+        if (typeof qrcode === "undefined") {
+          els.urlError.textContent = "Chưa tải được thư viện tạo mã QR. Vui lòng kiểm tra Internet.";
+          els.urlError.classList.remove("hidden");
+          return null;
+        }
+        els.urlError.textContent = "";
+        els.urlError.classList.add("hidden");
+        els.qrUrl.classList.remove("border-red-400");
+        return normalizeUrl(raw);
+      }
+
+      function drawRoundedRect(ctx, x, y, w, h, r) {
+        const radius = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.arcTo(x + w, y, x + w, y + h, radius);
+        ctx.arcTo(x + w, y + h, x, y + h, radius);
+        ctx.arcTo(x, y + h, x, y, radius);
+        ctx.arcTo(x, y, x + w, y, radius);
+        ctx.closePath();
+      }
+
+      function wrapTextLines(ctx, text, maxWidth) {
+        if (!text) return [];
+        const words = text.split(/\s+/);
+        const lines = [];
+        let current = "";
+        for (const word of words) {
+          const test = current ? current + " " + word : word;
+          if (ctx.measureText(test).width > maxWidth && current) {
+            lines.push(current);
+            current = word;
+          } else {
+            current = test;
+          }
+        }
+        if (current) lines.push(current);
+        return lines;
+      }
+
+      function triggerDownload(canvas, filename) {
+        const link = document.createElement("a");
+        link.download = filename;
+        link.href = canvas.toDataURL("image/png");
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      }
+
+      function downloadStandaloneQr() {
+        const url = validateForExport();
+        if (!url) return;
+
+        const outCanvas = document.createElement("canvas");
+        const ok = drawQrToCanvas(outCanvas, url, 1024, "#1c1917", els.errorLevel.value);
+        if (!ok) return;
+
+        // Chuẩn hóa về đúng 1024x1024 căn giữa trên nền trắng
+        const finalCanvas = document.createElement("canvas");
+        finalCanvas.width = 1024;
+        finalCanvas.height = 1024;
+        const ctx = finalCanvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, 1024, 1024);
+        const offsetX = Math.floor((1024 - outCanvas.width) / 2);
+        const offsetY = Math.floor((1024 - outCanvas.height) / 2);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(outCanvas, offsetX, offsetY);
+
+        triggerDownload(finalCanvas, "ma-qr-dat-hang.png");
+        showStatus("Đã tải xuống ma-qr-dat-hang.png");
+      }
+
+      function downloadPosterPng() {
+        const url = validateForExport();
+        if (!url) return;
+
+        const W = 1200;
+        const H = 1680;
+        const poster = document.createElement("canvas");
+        poster.width = W;
+        poster.height = H;
+        const ctx = poster.getContext("2d");
+        const fontFamily = "'Be Vietnam Pro', system-ui, -apple-system, sans-serif";
+
+        // Nền ngoài trắng ngà nhẹ
+        ctx.fillStyle = "#f5f5f4";
+        ctx.fillRect(0, 0, W, H);
+
+        // Card poster bo góc
+        const cardX = 64;
+        const cardY = 64;
+        const cardW = W - 128;
+        const cardH = H - 128;
+
+        ctx.save();
+        drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 52);
+        ctx.fillStyle = "#ffffff";
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = "#e7e5e4";
+        ctx.stroke();
+        ctx.clip();
+
+        // Phần đầu màu chủ đạo
+        const headerH = 290;
+        ctx.fillStyle = accentColor;
+        ctx.fillRect(cardX, cardY, cardW, headerH);
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
+        ctx.font = `700 38px ${fontFamily}`;
+        const storeName = (els.storeName.value.trim() || "Tiệm Nhà Nắng").toUpperCase();
+        ctx.fillText(storeName, W / 2, cardY + 95, cardW - 100);
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = `800 66px ${fontFamily}`;
+        const headline = els.posterHeadline.value.trim() || "QUÉT MÃ ĐỂ ĐẶT MÓN";
+        const headlineLines = wrapTextLines(ctx, headline, cardW - 110).slice(0, 2);
+        const hlStartY = headlineLines.length === 1 ? cardY + 195 : cardY + 166;
+        headlineLines.forEach((line, idx) => {
+          ctx.fillText(line, W / 2, hlStartY + idx * 72, cardW - 100);
+        });
+
+        // Dòng hướng dẫn
+        const subtext = els.posterSubtext.value.trim();
+        ctx.fillStyle = "#57534e";
+        ctx.font = `500 34px ${fontFamily}`;
+        const subLines = wrapTextLines(ctx, subtext, cardW - 140).slice(0, 2);
+        subLines.forEach((line, idx) => {
+          ctx.fillText(line, W / 2, cardY + headerH + 86 + idx * 46);
+        });
+
+        // Khung chứa mã QR
+        const qrBoxSize = 720;
+        const qrBoxX = Math.floor((W - qrBoxSize) / 2);
+        const qrBoxY = cardY + headerH + 176;
+        drawRoundedRect(ctx, qrBoxX, qrBoxY, qrBoxSize, qrBoxSize, 40);
+        ctx.fillStyle = "#ffffff";
+        ctx.fill();
+        ctx.lineWidth = 8;
+        ctx.strokeStyle = accentColor;
+        ctx.stroke();
+
+        // Vẽ QR sắc nét bên trong khung
+        const qrCanvas = document.createElement("canvas");
+        drawQrToCanvas(qrCanvas, url, 650, "#1c1917", els.errorLevel.value);
+        const qrX = Math.floor(qrBoxX + (qrBoxSize - qrCanvas.width) / 2);
+        const qrY = Math.floor(qrBoxY + (qrBoxSize - qrCanvas.height) / 2);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(qrCanvas, qrX, qrY);
+
+        // Đường dẫn bên dưới mã QR
+        ctx.fillStyle = "#57534e";
+        ctx.font = `600 28px ${fontFamily}`;
+        const urlLines = wrapTextLines(ctx, url, cardW - 160).slice(0, 2);
+        urlLines.forEach((line, idx) => {
+          ctx.fillText(line, W / 2, qrBoxY + qrBoxSize + 68 + idx * 38, cardW - 120);
+        });
+
+        // Thanh chân Poster
+        const footerH = 148;
+        const footerY = cardY + cardH - footerH;
+        ctx.fillStyle = "#fafaf9";
+        ctx.fillRect(cardX, footerY, cardW, footerH);
+        ctx.fillStyle = "#e7e5e4";
+        ctx.fillRect(cardX, footerY, cardW, 3);
+
+        ctx.fillStyle = "#292524";
+        ctx.font = `700 32px ${fontFamily}`;
+        const footerText = els.posterFooter.value.trim();
+        if (footerText) {
+          ctx.fillText(footerText, W / 2, footerY + footerH / 2, cardW - 100);
+        }
+
+        ctx.restore();
+
+        triggerDownload(poster, "poster-qr-dat-hang.png");
+        showStatus("Đã tải xuống poster-qr-dat-hang.png");
+      }
+
+      function initDefaultUrl() {
+        const protocol = window.location.protocol;
+        if (protocol === "http:" || protocol === "https:") {
+          const detectedUrl = new URL("index.html", window.location.href).href;
+          els.qrUrl.value = detectedUrl;
+        } else {
+          els.qrUrl.value = "";
+        }
+      }
+
+      // Gắn sự kiện
+      [
+        els.qrUrl,
+        els.storeName,
+        els.posterHeadline,
+        els.posterSubtext,
+        els.posterFooter,
+        els.errorLevel
+      ].forEach((el) => {
+        el.addEventListener("input", () => {
+          if (el === els.qrUrl && els.qrUrl.value.trim()) {
+            els.urlError.classList.add("hidden");
+            els.qrUrl.classList.remove("border-red-400");
+          }
+          renderPreview();
+        });
+        el.addEventListener("change", renderPreview);
+      });
+
+      document.querySelectorAll(".color-swatch").forEach((swatch) => {
+        swatch.addEventListener("click", () => {
+          document.querySelectorAll(".color-swatch").forEach((btn) => {
+            btn.classList.remove("is-active");
+          });
+          swatch.classList.add("is-active");
+          accentColor = swatch.dataset.color;
+          renderPreview();
+        });
+      });
+
+      els.downloadPosterBtn.addEventListener("click", downloadPosterPng);
+      els.downloadQrBtn.addEventListener("click", downloadStandaloneQr);
+      els.printPosterBtn.addEventListener("click", () => {
+        const url = validateForExport();
+        if (!url) return;
+        window.print();
+      });
+
+      initDefaultUrl();
+      renderPreview();
+    })();
+  </script>
+</body>
+</html>
